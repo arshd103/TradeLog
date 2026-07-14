@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Trading Journal</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root{
+    --bg:#0A0C10;
+    --surface:#12151B;
+    --surface2:#171B23;
+    --border:#232833;
+    --text:#E5E8EC;
+    --text-muted:#7C8494;
+    --long:#2FD9A8;
+    --short:#FF6B6B;
+    --accent:#4C8EFF;
+    --amber:#F0B429;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:0 0 3rem;}
+
+  .ticker{
+    overflow:hidden;
+    white-space:nowrap;
+    background:var(--surface);
+    border-bottom:1px solid var(--border);
+    padding:10px 0;
+  }
+  .ticker-track{
+    display:inline-block;
+    animation:scroll 28s linear infinite;
+    font-family:'JetBrains Mono',monospace;
+    font-size:13px;
+  }
+  .ticker span{margin:0 28px;color:var(--text-muted);}
+  .ticker span b{color:var(--text);font-weight:500;margin-right:6px;}
+  @keyframes scroll{
+    0%{transform:translateX(0);}
+    100%{transform:translateX(-50%);}
+  }
+
+  header{padding:2rem 1.5rem 1.5rem;}
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:26px;
+    font-weight:600;
+    margin:0 0 4px;
+    letter-spacing:-0.01em;
+  }
+  header p{color:var(--text-muted);margin:0;font-size:14px;}
+
+  .grid{
+    display:grid;
+    grid-template-columns:1.6fr 1fr;
+    gap:20px;
+    padding:0 1.5rem;
+  }
+  @media(max-width:860px){.grid{grid-template-columns:1fr;}}
+
+  .card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:1.25rem;
+  }
+  .card-title{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:15px;
+    font-weight:600;
+    margin:0 0 1rem;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .card-title small{
+    font-family:'Inter',sans-serif;
+    font-weight:400;
+    font-size:12px;
+    color:var(--text-muted);
+  }
+
+  .section-label{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:13px;
+    font-weight:600;
+    color:var(--text-muted);
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    margin:2rem 1.5rem .75rem;
+  }
+
+  .stats{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:12px;
+    margin-bottom:14px;
+  }
+  @media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr);}}
+  .stat{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:14px 16px;
+  }
+  .stat-label{font-size:12px;color:var(--text-muted);margin-bottom:6px;}
+  .stat-value{font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:500;}
+  .stat-value.sm{font-size:16px;}
+  .pos{color:var(--long);}
+  .neg{color:var(--short);}
+
+  /* filters */
+  .filters{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    align-items:flex-end;
+    padding:12px;
+    background:var(--surface2);
+    border:1px solid var(--border);
+    border-radius:8px;
+    margin-bottom:14px;
+  }
+  .filter-field{display:flex;flex-direction:column;gap:4px;}
+  .filter-field label{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.03em;}
+  .filter-field input, .filter-field select{
+    background:var(--surface);
+    border:1px solid var(--border);
+    color:var(--text);
+    border-radius:6px;
+    padding:6px 8px;
+    font-size:12.5px;
+    font-family:'JetBrains Mono',monospace;
+    min-width:110px;
+  }
+  .filter-field input:focus, .filter-field select:focus{outline:1px solid var(--accent);}
+  .filter-reset{
+    background:none;border:1px solid var(--border);color:var(--text-muted);
+    border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;
+    font-family:'Inter',sans-serif;height:31px;
+  }
+  .filter-reset:hover{border-color:var(--short);color:var(--short);}
+  .filter-count{font-size:12px;color:var(--text-muted);margin-left:auto;align-self:center;}
+
+  .drop{
+    border:1.5px dashed var(--border);
+    border-radius:10px;
+    padding:28px 16px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s;
+    color:var(--text-muted);
+    font-size:13px;
+  }
+  .drop:hover{border-color:var(--accent);}
+  .drop.dragover{border-color:var(--accent);background:rgba(76,142,255,.06);}
+  .drop input{display:none;}
+  .status-row{
+    margin-top:12px;
+    font-size:13px;
+    font-family:'JetBrains Mono',monospace;
+    color:var(--text-muted);
+    display:none;
+    align-items:center;
+    gap:8px;
+  }
+  .status-row.show{display:flex;}
+  .spinner{
+    width:13px;height:13px;border-radius:50%;
+    border:2px solid var(--border);
+    border-top-color:var(--accent);
+    animation:spin .7s linear infinite;
+    flex-shrink:0;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .err{color:var(--short);}
+  .ok{color:var(--long);}
+
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  thead th{
+    text-align:left;
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+    color:var(--text-muted);
+    font-weight:500;
+    padding:0 10px 8px;
+    border-bottom:1px solid var(--border);
+  }
+  tbody td{
+    padding:10px;
+    border-bottom:1px solid var(--border);
+    font-family:'JetBrains Mono',monospace;
+    white-space:nowrap;
+  }
+  tbody tr:last-child td{border-bottom:none;}
+  .tag{
+    font-size:11px;
+    padding:2px 7px;
+    border-radius:4px;
+    font-family:'Inter',sans-serif;
+    font-weight:500;
+  }
+  .tag.buy{background:rgba(47,217,168,.12);color:var(--long);}
+  .tag.sell{background:rgba(255,107,107,.12);color:var(--short);}
+  .del-btn{
+    background:none;border:none;color:var(--text-muted);cursor:pointer;
+    font-size:15px;line-height:1;padding:2px 4px;
+  }
+  .del-btn:hover{color:var(--short);}
+  .empty{
+    text-align:center;color:var(--text-muted);font-size:13px;padding:2rem 0;
+  }
+  .table-scroll{overflow-x:auto;}
+  .clear-link{
+    background:none;border:none;color:var(--text-muted);font-size:12px;cursor:pointer;
+    font-family:'Inter',sans-serif;
+  }
+  .clear-link:hover{color:var(--short);}
+
+  .chart-card{margin-top:20px;}
+  #tv-widget{border-radius:8px;overflow:hidden;}
+
+  .analytics-grid{
+    display:grid;
+    grid-template-columns:1.4fr 1fr;
+    gap:20px;
+    padding:0 1.5rem;
+  }
+  @media(max-width:860px){.analytics-grid{grid-template-columns:1fr;}}
+  .chart-wrap{position:relative;height:220px;}
+  .chart-wrap.tall{height:260px;}
+
+  /* auth gate */
+  #auth-gate{
+    position:fixed; inset:0; z-index:100;
+    background:var(--bg);
+    display:flex; align-items:center; justify-content:center;
+    padding:20px;
+  }
+  .auth-box{
+    width:100%; max-width:360px;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:2rem;
+  }
+  .auth-box h2{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:20px; margin:0 0 4px;
+  }
+  .auth-box p.sub{color:var(--text-muted); font-size:13px; margin:0 0 1.5rem;}
+  .auth-tabs{display:flex; gap:4px; margin-bottom:1.25rem; background:var(--surface2); border-radius:8px; padding:3px;}
+  .auth-tab{
+    flex:1; text-align:center; padding:7px; border-radius:6px; cursor:pointer;
+    font-size:13px; color:var(--text-muted); font-family:'Inter',sans-serif;
+  }
+  .auth-tab.active{background:var(--accent); color:#fff;}
+  .auth-field{margin-bottom:12px;}
+  .auth-field label{display:block; font-size:12px; color:var(--text-muted); margin-bottom:5px;}
+  .auth-field input{
+    width:100%; background:var(--surface2); border:1px solid var(--border); color:var(--text);
+    border-radius:7px; padding:9px 10px; font-size:13.5px; font-family:'Inter',sans-serif;
+  }
+  .auth-field input:focus{outline:1px solid var(--accent);}
+  .auth-submit{
+    width:100%; background:var(--accent); color:#fff; border:none;
+    border-radius:7px; padding:10px; font-size:13.5px; font-weight:500; cursor:pointer;
+    margin-top:6px; font-family:'Inter',sans-serif;
+  }
+  .auth-submit:hover{opacity:.92;}
+  .auth-error{color:var(--short); font-size:12.5px; margin-top:10px; min-height:16px;}
+  .auth-note{color:var(--text-muted); font-size:11px; margin-top:16px; line-height:1.5;}
+
+  .account-badge{
+    display:flex; align-items:center; gap:10px;
+    font-size:13px; color:var(--text-muted);
+  }
+  .account-badge b{color:var(--text); font-weight:500;}
+  .logout-btn{
+    background:none; border:1px solid var(--border); color:var(--text-muted);
+    border-radius:6px; padding:5px 11px; font-size:12px; cursor:pointer; font-family:'Inter',sans-serif;
+  }
+  .logout-btn:hover{border-color:var(--short); color:var(--short);}
+  header .header-row{display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;}
+</style>
+</head>
+<body>
+
+<div id="auth-gate">
+  <div class="auth-box">
+    <h2>Trading journal</h2>
+    <p class="sub">Sign in to your trader account</p>
+    <div class="auth-tabs">
+      <div class="auth-tab active" id="tab-login">Log in</div>
+      <div class="auth-tab" id="tab-register">Create account</div>
+    </div>
+    <div class="auth-field">
+      <label>Username</label>
+      <input type="text" id="auth-username" autocomplete="username" placeholder="e.g. rahul_trades">
+    </div>
+    <div class="auth-field">
+      <label>Password</label>
+      <input type="password" id="auth-password" autocomplete="current-password">
+    </div>
+    <button class="auth-submit" id="auth-submit">Log in</button>
+    <div class="auth-error" id="auth-error"></div>
+    <div class="auth-note">Multiple traders can use this journal — each account only sees its own trades. This is a lightweight account gate, not bank-grade security: don't reuse a sensitive password here.</div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <div class="ticker"><div class="ticker-track" id="ticker-track"></div></div>
+
+  <header>
+    <div class="header-row">
+      <div>
+        <h1>Trading journal</h1>
+        <p>Upload an Exness order history CSV — trades get read, deduped, and logged automatically.</p>
+      </div>
+      <div class="account-badge">
+        <span>Signed in as <b id="current-user-label">—</b></span>
+        <button class="logout-btn" id="export-btn">Export backup</button>
+        <button class="logout-btn" id="import-btn">Import backup</button>
+        <input type="file" id="import-file-input" accept=".json" style="display:none;">
+        <button class="logout-btn" id="logout-btn">Log out</button>
+      </div>
+    </div>
+  </header>
+
+  <div style="padding:0 1.5rem;">
+    <div class="stats" id="stats"></div>
+    <div class="stats" id="stats2" style="grid-template-columns:repeat(5,1fr);"></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-title">
+        Trade history
+        <button class="clear-link" id="clear-btn">Clear all</button>
+      </div>
+
+      <div class="filters">
+        <div class="filter-field">
+          <label>From</label>
+          <input type="date" id="f-from">
+        </div>
+        <div class="filter-field">
+          <label>To</label>
+          <input type="date" id="f-to">
+        </div>
+        <div class="filter-field">
+          <label>Min volume</label>
+          <input type="number" id="f-vol-min" step="0.01" placeholder="0">
+        </div>
+        <div class="filter-field">
+          <label>Max volume</label>
+          <input type="number" id="f-vol-max" step="0.01" placeholder="any">
+        </div>
+        <div class="filter-field">
+          <label>Symbol</label>
+          <select id="f-symbol"><option value="">All</option></select>
+        </div>
+        <div class="filter-field">
+          <label>Type</label>
+          <select id="f-type">
+            <option value="">All</option>
+            <option value="buy">Buy</option>
+            <option value="sell">Sell</option>
+          </select>
+        </div>
+        <button class="filter-reset" id="f-reset">Reset</button>
+        <div class="filter-count" id="f-count"></div>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Symbol</th><th>Type</th><th>Volume</th><th>Open</th><th>Close</th><th>Duration</th><th>Points</th><th>Profit</th><th></th></tr>
+          </thead>
+          <tbody id="trade-body"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="empty-msg">No trades yet. Upload a CSV to get started.</div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-title">Add trades from CSV</div>
+        <div class="drop" id="drop">
+          <div>Drop your Exness order history CSV here, or click to upload</div>
+          <input type="file" id="file-input" accept=".csv,text/csv">
+        </div>
+        <div class="status-row" id="status-row">
+          <div class="spinner" id="spinner"></div>
+          <span id="status-text">Reading CSV…</span>
+        </div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="card-title">BTC/USD live <small>15m</small></div>
+        <div id="tv-widget"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">Analytics</div>
+  <div class="analytics-grid">
+    <div class="card">
+      <div class="card-title">Equity curve <small id="eq-range"></small></div>
+      <div class="chart-wrap tall"><canvas id="chart-equity"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">P/L by symbol</div>
+      <div class="chart-wrap tall"><canvas id="chart-symbol"></canvas></div>
+    </div>
+  </div>
+  <div class="analytics-grid" style="margin-top:20px;">
+    <div class="card">
+      <div class="card-title">P/L by hour of day <small>UTC</small></div>
+      <div class="chart-wrap"><canvas id="chart-hour"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Win / loss</div>
+      <div class="chart-wrap"><canvas id="chart-winloss"></canvas></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let trades = [];
+let charts = {};
+let currentUser = null;
+
+const filters = { from:'', to:'', volMin:'', volMax:'', symbol:'', type:'' };
+
+/* ---- lightweight password hashing (client-side only — see disclosure in UI) ---- */
+async function hashPassword(pw){
+  try{
+    const enc = new TextEncoder().encode(pw);
+    const buf = await crypto.subtle.digest('SHA-256', enc);
+    return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  }catch(e){
+    // fallback non-cryptographic hash if SubtleCrypto is unavailable
+    let h = 0;
+    for(let i=0;i<pw.length;i++){ h = (Math.imul(31,h) + pw.charCodeAt(i))|0; }
+    return 'fb' + Math.abs(h).toString(16);
+  }
+}
+
+async function getAccounts(){
+  try{
+    const raw = localStorage.getItem('tj_auth_accounts');
+    return raw ? JSON.parse(raw) : {};
+  }catch(e){ return {}; }
+}
+async function saveAccounts(accounts){
+  try{ localStorage.setItem('tj_auth_accounts', JSON.stringify(accounts)); }
+  catch(e){ console.error('account save error', e); }
+}
+
+function normUsername(u){
+  return String(u||'').trim().toLowerCase().replace(/\s+/g,'_');
+}
+
+async function loadUserTrades(username){
+  try{
+    const raw = localStorage.getItem('tj_trades_' + username);
+    trades = raw ? JSON.parse(raw) : [];
+  }catch(e){ trades = []; }
+  populateSymbolFilter();
+  render();
+}
+
+async function saveTrades(){
+  if(!currentUser) return;
+  try{ localStorage.setItem('tj_trades_' + currentUser, JSON.stringify(trades)); }
+  catch(e){ console.error('storage error', e); }
+}
+
+function exportTrades(){
+  if(!currentUser) return;
+  const payload = { username: currentUser, exportedAt: new Date().toISOString(), trades };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `trading_journal_${currentUser}_${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function importTradesFile(file){
+  if(!file || !currentUser) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const data = JSON.parse(reader.result);
+      const incoming = Array.isArray(data) ? data : (Array.isArray(data.trades) ? data.trades : null);
+      if(!incoming) throw new Error('No trades array found in file');
+      function keyFor(t){
+        if(t.positionId) return 'pid:' + t.positionId;
+        return 'k:' + [t.symbol, t.type, t.openTime, t.closeTime, t.openPrice, t.closePrice, t.profit].join('|');
+      }
+      const existingKeys = new Set(trades.map(keyFor));
+      let added = 0;
+      incoming.forEach(t=>{
+        const key = keyFor(t);
+        if(existingKeys.has(key)) return;
+        existingKeys.add(key);
+        trades.push({ ...t, id: t.id || (Date.now() + '-' + Math.random().toString(36).slice(2,7)) });
+        added++;
+      });
+      saveTrades();
+      populateSymbolFilter();
+      render();
+      alert(`Imported ${added} trade${added===1?'':'s'} (skipped duplicates).`);
+    }catch(err){
+      console.error(err);
+      alert('Could not read that backup file.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ---- auth UI wiring ---- */
+const gate = document.getElementById('auth-gate');
+const tabLogin = document.getElementById('tab-login');
+const tabRegister = document.getElementById('tab-register');
+const authSubmit = document.getElementById('auth-submit');
+const authError = document.getElementById('auth-error');
+const authUsername = document.getElementById('auth-username');
+const authPassword = document.getElementById('auth-password');
+let authMode = 'login';
+
+function setAuthMode(mode){
+  authMode = mode;
+  tabLogin.classList.toggle('active', mode==='login');
+  tabRegister.classList.toggle('active', mode==='register');
+  authSubmit.textContent = mode==='login' ? 'Log in' : 'Create account';
+  authError.textContent = '';
+}
+tabLogin.addEventListener('click', ()=>setAuthMode('login'));
+tabRegister.addEventListener('click', ()=>setAuthMode('register'));
+
+async function handleAuthSubmit(){
+  const uname = normUsername(authUsername.value);
+  const pw = authPassword.value;
+  authError.textContent = '';
+  if(!uname || uname.length<3){ authError.textContent = 'Username must be at least 3 characters.'; return; }
+  if(!pw || pw.length<4){ authError.textContent = 'Password must be at least 4 characters.'; return; }
+
+  authSubmit.disabled = true;
+  authSubmit.textContent = 'Please wait…';
+  try{
+    const accounts = await getAccounts();
+    const hash = await hashPassword(pw);
+
+    if(authMode === 'register'){
+      if(accounts[uname]){ authError.textContent = 'That username is taken. Try logging in instead.'; return; }
+      accounts[uname] = { passwordHash: hash, createdAt: Date.now() };
+      await saveAccounts(accounts);
+      await signIn(uname);
+    } else {
+      const acct = accounts[uname];
+      if(!acct || acct.passwordHash !== hash){ authError.textContent = 'Incorrect username or password.'; return; }
+      await signIn(uname);
+    }
+  } finally {
+    authSubmit.disabled = false;
+    authSubmit.textContent = authMode==='login' ? 'Log in' : 'Create account';
+  }
+}
+authSubmit.addEventListener('click', handleAuthSubmit);
+authPassword.addEventListener('keydown', e=>{ if(e.key==='Enter') handleAuthSubmit(); });
+
+async function signIn(uname){
+  currentUser = uname;
+  try{ localStorage.setItem('tj_last_user', uname); }catch(e){}
+  document.getElementById('current-user-label').textContent = uname;
+  gate.style.display = 'none';
+  authUsername.value = '';
+  authPassword.value = '';
+  await loadUserTrades(uname);
+}
+
+document.getElementById('export-btn').addEventListener('click', exportTrades);
+document.getElementById('import-btn').addEventListener('click', ()=>document.getElementById('import-file-input').click());
+document.getElementById('import-file-input').addEventListener('change', e=>{
+  if(e.target.files.length) importTradesFile(e.target.files[0]);
+  e.target.value = '';
+});
+
+document.getElementById('logout-btn').addEventListener('click', ()=>{
+  currentUser = null;
+  trades = [];
+  gate.style.display = 'flex';
+  setAuthMode('login');
+  authUsername.focus();
+});
+
+async function tryAutoFillLastUser(){
+  try{
+    const u = localStorage.getItem('tj_last_user');
+    if(u) authUsername.value = u;
+  }catch(e){}
+}
+
+
+function fmt(n){
+  if(n===null||n===undefined||isNaN(n)) return '—';
+  return Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+function parseDateFlexible(str){
+  if(!str) return null;
+  const s = String(str).trim();
+  let d = new Date(s);
+  if(!isNaN(d.getTime())) return d;
+  const normalized = s.replace(/\./g,'-');
+  d = new Date(normalized);
+  if(!isNaN(d.getTime())) return d;
+  const m = s.match(/^(\d{4})[.\-](\d{2})[.\-](\d{2})[ T](\d{2}):(\d{2})(:(\d{2}))?/);
+  if(m){
+    d = new Date(Number(m[1]), Number(m[2])-1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[7]||0));
+    if(!isNaN(d.getTime())) return d;
+  }
+  const m2 = s.match(/^(\d{2})[.\/](\d{2})[.\/](\d{4})[ T](\d{2}):(\d{2})(:(\d{2}))?/);
+  if(m2){
+    d = new Date(Number(m2[3]), Number(m2[2])-1, Number(m2[1]), Number(m2[4]), Number(m2[5]), Number(m2[7]||0));
+    if(!isNaN(d.getTime())) return d;
+  }
+  return null;
+}
+
+function holdDuration(t){
+  const o = parseDateFlexible(t.openTime);
+  const c = parseDateFlexible(t.closeTime);
+  if(!o || !c) return null;
+  const ms = c.getTime() - o.getTime();
+  if(ms < 0 || isNaN(ms)) return null;
+  return ms;
+}
+
+function formatDuration(ms){
+  if(ms===null||ms===undefined) return '—';
+  const totalMin = Math.round(ms/60000);
+  const days = Math.floor(totalMin/1440);
+  const hours = Math.floor((totalMin%1440)/60);
+  const mins = totalMin%60;
+  if(days>0) return `${days}d ${hours}h`;
+  if(hours>0) return `${hours}h ${mins}m`;
+  return `${mins}m`;
+}
+
+function pointSizeForSymbol(symbol){
+  const s = String(symbol||'').toUpperCase();
+  if(s.includes('JPY')) return 0.01;
+  if(s.includes('XAU')) return 0.01;
+  if(s.includes('XAG')) return 0.001;
+  if(s.includes('BTC')) return 1;
+  if(s.includes('ETH')) return 0.1;
+  if(/^[A-Z]{6}$/.test(s)) return 0.0001;
+  return 0.01;
+}
+
+function computePoints(t){
+  const open = Number(t.openPrice), close = Number(t.closePrice);
+  if(!open || !close) return null;
+  const pointSize = pointSizeForSymbol(t.symbol);
+  let diff = close - open;
+  if(String(t.type).toLowerCase()==='sell') diff = -diff;
+  return Math.round(diff / pointSize);
+}
+
+function tradeTimestamp(t){
+  const c = parseDateFlexible(t.closeTime);
+  if(c) return c.getTime();
+  const o = parseDateFlexible(t.openTime);
+  if(o) return o.getTime();
+  return 0;
+}
+
+function applyFilters(list){
+  return list.filter(t=>{
+    if(filters.from){
+      const fromMs = new Date(filters.from + 'T00:00:00').getTime();
+      if(tradeTimestamp(t) < fromMs) return false;
+    }
+    if(filters.to){
+      const toMs = new Date(filters.to + 'T23:59:59').getTime();
+      if(tradeTimestamp(t) > toMs) return false;
+    }
+    const vol = Number(t.volume);
+    if(filters.volMin !== '' && !isNaN(vol) && vol < Number(filters.volMin)) return false;
+    if(filters.volMax !== '' && !isNaN(vol) && vol > Number(filters.volMax)) return false;
+    if(filters.symbol && t.symbol !== filters.symbol) return false;
+    if(filters.type && String(t.type).toLowerCase() !== filters.type) return false;
+    return true;
+  });
+}
+
+function sortedTrades(){
+  return applyFilters(trades).slice().sort((a,b)=>{
+    const diff = tradeTimestamp(b) - tradeTimestamp(a);
+    if(diff !== 0) return diff;
+    return String(b.id).localeCompare(String(a.id));
+  });
+}
+
+function populateSymbolFilter(){
+  const sel = document.getElementById('f-symbol');
+  const current = sel.value;
+  const symbols = Array.from(new Set(trades.map(t=>t.symbol).filter(Boolean))).sort();
+  sel.innerHTML = '<option value="">All</option>' + symbols.map(s=>`<option value="${s}">${s}</option>`).join('');
+  sel.value = symbols.includes(current) ? current : '';
+}
+
+function render(){
+  const body = document.getElementById('trade-body');
+  const empty = document.getElementById('empty-msg');
+  const ordered = sortedTrades();
+  document.getElementById('f-count').textContent = trades.length ? `${ordered.length} of ${trades.length} trades` : '';
+  body.innerHTML = '';
+  if(ordered.length===0){
+    empty.style.display='block';
+    empty.textContent = trades.length===0 ? 'No trades yet. Upload a CSV to get started.' : 'No trades match the current filters.';
+  } else {
+    empty.style.display='none';
+    ordered.forEach(t=>{
+      const profit = Number(t.profit)||0;
+      const dur = holdDuration(t);
+      const pts = computePoints(t);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${t.symbol||'—'}</td>
+        <td><span class="tag ${ (t.type||'').toLowerCase()==='sell'?'sell':'buy' }">${(t.type||'—').toUpperCase()}</span></td>
+        <td>${t.volume ?? '—'}</td>
+        <td>${fmt(t.openPrice)}</td>
+        <td>${fmt(t.closePrice)}</td>
+        <td>${formatDuration(dur)}</td>
+        <td class="${pts===null?'':(pts>=0?'pos':'neg')}">${pts===null?'—':(pts>=0?'+':'')+pts}</td>
+        <td class="${profit>=0?'pos':'neg'}">${profit>=0?'+':''}${fmt(profit)}</td>
+        <td><button class="del-btn" data-id="${t.id}" title="Remove">&times;</button></td>
+      `;
+      body.appendChild(tr);
+    });
+    body.querySelectorAll('.del-btn').forEach(b=>{
+      b.addEventListener('click', ()=>{
+        trades = trades.filter(t=>String(t.id)!==b.dataset.id);
+        saveTrades(); populateSymbolFilter(); render();
+      });
+    });
+  }
+  renderStats(ordered);
+  renderTicker(ordered);
+  renderCharts(ordered);
+}
+
+function renderStats(ordered){
+  const total = ordered.length;
+  const net = ordered.reduce((s,t)=>s+(Number(t.profit)||0),0);
+  const wins = ordered.filter(t=>(Number(t.profit)||0)>0).length;
+  const winRate = total ? Math.round((wins/total)*100) : 0;
+  const avg = total ? net/total : 0;
+  const durations = ordered.map(holdDuration).filter(d=>d!==null);
+  const avgHold = durations.length ? durations.reduce((a,b)=>a+b,0)/durations.length : null;
+
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="stat-label">Net P/L</div><div class="stat-value ${net>=0?'pos':'neg'}">${net>=0?'+':''}${fmt(net)}</div></div>
+    <div class="stat"><div class="stat-label">Trades</div><div class="stat-value">${total}</div></div>
+    <div class="stat"><div class="stat-label">Win rate</div><div class="stat-value">${winRate}%</div></div>
+    <div class="stat"><div class="stat-label">Avg / trade</div><div class="stat-value ${avg>=0?'pos':'neg'}">${avg>=0?'+':''}${fmt(avg)}</div></div>
+    <div class="stat"><div class="stat-label">Avg hold time</div><div class="stat-value sm">${formatDuration(avgHold)}</div></div>
+  `;
+
+  const asc = ordered.slice().sort((a,b)=>tradeTimestamp(a)-tradeTimestamp(b));
+  const grossProfit = asc.reduce((s,t)=> (Number(t.profit)||0)>0 ? s+Number(t.profit) : s, 0);
+  const grossLoss = Math.abs(asc.reduce((s,t)=> (Number(t.profit)||0)<0 ? s+Number(t.profit) : s, 0));
+  const profitFactor = grossLoss>0 ? (grossProfit/grossLoss) : (grossProfit>0 ? Infinity : 0);
+  const best = asc.length ? Math.max(...asc.map(t=>Number(t.profit)||0)) : 0;
+  const worst = asc.length ? Math.min(...asc.map(t=>Number(t.profit)||0)) : 0;
+
+  let equity = 0, peak = 0, maxDD = 0;
+  let curWin=0, curLoss=0, maxWinStreak=0, maxLossStreak=0;
+  asc.forEach(t=>{
+    const p = Number(t.profit)||0;
+    equity += p;
+    if(equity>peak) peak = equity;
+    const dd = peak - equity;
+    if(dd>maxDD) maxDD = dd;
+    if(p>0){ curWin++; curLoss=0; if(curWin>maxWinStreak) maxWinStreak=curWin; }
+    else if(p<0){ curLoss++; curWin=0; if(curLoss>maxLossStreak) maxLossStreak=curLoss; }
+    else { curWin=0; curLoss=0; }
+  });
+
+  document.getElementById('stats2').innerHTML = `
+    <div class="stat"><div class="stat-label">Profit factor</div><div class="stat-value">${isFinite(profitFactor) ? profitFactor.toFixed(2) : '∞'}</div></div>
+    <div class="stat"><div class="stat-label">Max drawdown</div><div class="stat-value neg">${maxDD>0?'-':''}${fmt(maxDD)}</div></div>
+    <div class="stat"><div class="stat-label">Best trade</div><div class="stat-value pos">+${fmt(best)}</div></div>
+    <div class="stat"><div class="stat-label">Worst trade</div><div class="stat-value neg">${fmt(worst)}</div></div>
+    <div class="stat"><div class="stat-label">Streaks (W / L)</div><div class="stat-value sm"><span class="pos">${maxWinStreak}W</span> · <span class="neg">${maxLossStreak}L</span></div></div>
+  `;
+}
+
+function renderTicker(ordered){
+  const track = document.getElementById('ticker-track');
+  let items = ordered.slice(0, 12);
+  if(items.length===0){
+    track.innerHTML = '<span><b>BTCUSD</b>awaiting trades…</span>'.repeat(6);
+    return;
+  }
+  const build = () => items.map(t=>{
+    const p = Number(t.profit)||0;
+    const cls = p>=0?'pos':'neg';
+    return `<span><b>${t.symbol||'—'}</b><span class="${cls}">${p>=0?'+':''}${fmt(p)}</span></span>`;
+  }).join('');
+  track.innerHTML = build() + build();
+}
+
+function destroyChart(key){
+  if(charts[key]){ charts[key].destroy(); delete charts[key]; }
+}
+
+function chartTheme(){
+  return {
+    grid: 'rgba(255,255,255,0.06)',
+    text: '#7C8494',
+    long: '#2FD9A8',
+    short: '#FF6B6B',
+    accent: '#4C8EFF'
+  };
+}
+
+function renderCharts(ordered){
+  if(typeof Chart === 'undefined'){
+    console.error('Chart.js failed to load; skipping analytics charts.');
+    return;
+  }
+  try{
+  const th = chartTheme();
+  const asc = ordered.slice().sort((a,b)=>tradeTimestamp(a)-tradeTimestamp(b));
+
+  destroyChart('equity');
+  const eqCanvas = document.getElementById('chart-equity');
+  let running = 0;
+  const eqLabels = asc.map((t,i)=>i+1);
+  const eqData = asc.map(t=>{ running += (Number(t.profit)||0); return Math.round(running*100)/100; });
+  document.getElementById('eq-range').textContent = asc.length ? `${asc.length} trades` : '';
+  charts.equity = new Chart(eqCanvas, {
+    type:'line',
+    data:{ labels: eqLabels, datasets:[{
+      data: eqData,
+      borderColor: th.accent,
+      backgroundColor: 'rgba(76,142,255,0.08)',
+      fill:true, tension:0.25, pointRadius:0, borderWidth:2
+    }]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ display:false },
+        y:{ grid:{color:th.grid}, ticks:{color:th.text, font:{size:11}} }
+      }
+    }
+  });
+
+  destroyChart('symbol');
+  const symTotals = {};
+  ordered.forEach(t=>{ const s=t.symbol||'—'; symTotals[s]=(symTotals[s]||0)+(Number(t.profit)||0); });
+  const symLabels = Object.keys(symTotals);
+  const symData = symLabels.map(s=>Math.round(symTotals[s]*100)/100);
+  charts.symbol = new Chart(document.getElementById('chart-symbol'), {
+    type:'bar',
+    data:{ labels:symLabels, datasets:[{
+      data:symData,
+      backgroundColor: symData.map(v=>v>=0?th.long:th.short),
+      borderRadius:4
+    }]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ grid:{display:false}, ticks:{color:th.text, font:{size:11}} },
+        y:{ grid:{color:th.grid}, ticks:{color:th.text, font:{size:11}} }
+      }
+    }
+  });
+
+  destroyChart('hour');
+  const hourTotals = new Array(24).fill(0);
+  ordered.forEach(t=>{
+    const d = parseDateFlexible(t.closeTime) || parseDateFlexible(t.openTime);
+    if(d) hourTotals[d.getUTCHours()] += (Number(t.profit)||0);
+  });
+  charts.hour = new Chart(document.getElementById('chart-hour'), {
+    type:'bar',
+    data:{ labels: hourTotals.map((_,i)=>i+'h'), datasets:[{
+      data: hourTotals.map(v=>Math.round(v*100)/100),
+      backgroundColor: hourTotals.map(v=>v>=0?th.long:th.short),
+      borderRadius:3
+    }]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ grid:{display:false}, ticks:{color:th.text, font:{size:9}, maxRotation:0, autoSkip:true} },
+        y:{ grid:{color:th.grid}, ticks:{color:th.text, font:{size:11}} }
+      }
+    }
+  });
+
+  destroyChart('winloss');
+  const wins = ordered.filter(t=>(Number(t.profit)||0)>0).length;
+  const losses = ordered.filter(t=>(Number(t.profit)||0)<0).length;
+  const flat = ordered.length - wins - losses;
+  charts.winloss = new Chart(document.getElementById('chart-winloss'), {
+    type:'doughnut',
+    data:{ labels:['Wins','Losses','Break-even'], datasets:[{
+      data:[wins, losses, flat],
+      backgroundColor:[th.long, th.short, '#3A4150'],
+      borderWidth:0
+    }]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{position:'bottom', labels:{color:th.text, font:{size:11}, boxWidth:10}} }
+    }
+  });
+  }catch(err){
+    console.error('Chart render error:', err);
+  }
+}
+
+document.getElementById('clear-btn').addEventListener('click', ()=>{
+  if(trades.length===0) return;
+  trades = [];
+  saveTrades(); populateSymbolFilter(); render();
+});
+
+['f-from','f-to','f-vol-min','f-vol-max','f-symbol','f-type'].forEach(id=>{
+  document.getElementById(id).addEventListener('change', e=>{
+    const map = { 'f-from':'from','f-to':'to','f-vol-min':'volMin','f-vol-max':'volMax','f-symbol':'symbol','f-type':'type' };
+    filters[map[id]] = e.target.value;
+    render();
+  });
+});
+document.getElementById('f-reset').addEventListener('click', ()=>{
+  filters.from=''; filters.to=''; filters.volMin=''; filters.volMax=''; filters.symbol=''; filters.type='';
+  ['f-from','f-to','f-vol-min','f-vol-max','f-symbol','f-type'].forEach(id=>document.getElementById(id).value='');
+  render();
+});
+
+const drop = document.getElementById('drop');
+const fileInput = document.getElementById('file-input');
+const statusRow = document.getElementById('status-row');
+const statusText = document.getElementById('status-text');
+const spinner = document.getElementById('spinner');
+
+drop.addEventListener('click', ()=>fileInput.click());
+drop.addEventListener('dragover', e=>{e.preventDefault(); drop.classList.add('dragover');});
+drop.addEventListener('dragleave', ()=>drop.classList.remove('dragover'));
+drop.addEventListener('drop', e=>{
+  e.preventDefault();
+  drop.classList.remove('dragover');
+  if(e.dataTransfer.files.length) processFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e=>{
+  if(e.target.files.length) processFile(e.target.files[0]);
+  fileInput.value = '';
+});
+
+function normHeader(h){
+  return String(h||'').toLowerCase().replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim();
+}
+function findColSmart(headers, matchers){
+  const normed = headers.map(normHeader);
+  for(const fn of matchers){
+    const idx = normed.findIndex(fn);
+    if(idx!==-1) return headers[idx];
+  }
+  return null;
+}
+const inc = (...stems) => (h) => stems.every(s=>h.includes(s));
+const eq = (val) => (h) => h===val;
+
+function toNumber(v){
+  if(v===null||v===undefined) return 0;
+  const n = parseFloat(String(v).replace(/[, ]+/g,''));
+  return isNaN(n) ? 0 : n;
+}
+
+function processFile(file){
+  if(!file) return;
+  statusRow.classList.add('show');
+  spinner.style.display='block';
+  statusText.textContent = 'Reading ' + file.name + '…';
+  statusText.className = '';
+
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    complete: (results)=>{
+      try{
+        const rows = results.data;
+        if(!rows.length){
+          statusText.textContent = 'No rows found in ' + file.name + '.';
+          statusText.className = 'err';
+          spinner.style.display='none';
+          return;
+        }
+        const headers = results.meta.fields || Object.keys(rows[0]);
+        const col = {
+          id: findColSmart(headers, [eq('ticket'), inc('ticket'), inc('position','id'), inc('order','id'), inc('deal','id'), eq('id')]),
+          symbol: findColSmart(headers, [eq('symbol'), inc('symbol'), inc('instrument')]),
+          type: findColSmart(headers, [eq('type'), inc('side'), inc('direction')]),
+          volume: findColSmart(headers, [eq('lots'), inc('lot'), inc('volume'), inc('size')]),
+          openTime: findColSmart(headers, [inc('open','time'), inc('open','utc'), inc('open','date')]),
+          closeTime: findColSmart(headers, [inc('clos','time'), inc('clos','utc'), inc('clos','date')]),
+          openPrice: findColSmart(headers, [inc('open','price'), eq('open')]),
+          closePrice: findColSmart(headers, [inc('clos','price'), eq('close')]),
+          commission: findColSmart(headers, [inc('commission')]),
+          swap: findColSmart(headers, [inc('swap')]),
+          profit: findColSmart(headers, [eq('profit'), inc('net','profit'), inc('pnl'), eq('p/l'), inc('profit')])
+        };
+
+        function keyFor(t){
+          if(t.positionId) return 'pid:' + t.positionId;
+          return 'k:' + [t.symbol, t.type, t.openTime, t.closeTime, t.openPrice, t.closePrice, t.profit].join('|');
+        }
+        const existingKeys = new Set(trades.map(keyFor));
+
+        let added = 0, skipped = 0;
+        rows.forEach(row=>{
+          const symbol = col.symbol ? row[col.symbol] : null;
+          const profitVal = col.profit ? row[col.profit] : null;
+          if(!symbol && (profitVal===null || profitVal===undefined || profitVal==='')) return;
+          const candidate = {
+            positionId: col.id ? String(row[col.id]||'').trim() : '',
+            symbol: (symbol || '—').toString().trim(),
+            type: col.type ? String(row[col.type]||'buy').toLowerCase().trim() : 'buy',
+            volume: col.volume ? toNumber(row[col.volume]) : null,
+            openTime: col.openTime ? row[col.openTime] : null,
+            closeTime: col.closeTime ? row[col.closeTime] : null,
+            openPrice: col.openPrice ? toNumber(row[col.openPrice]) : 0,
+            closePrice: col.closePrice ? toNumber(row[col.closePrice]) : 0,
+            commission: col.commission ? toNumber(row[col.commission]) : 0,
+            swap: col.swap ? toNumber(row[col.swap]) : 0,
+            profit: col.profit ? toNumber(row[col.profit]) : 0
+          };
+          const key = keyFor(candidate);
+          if(existingKeys.has(key)){ skipped++; return; }
+          existingKeys.add(key);
+          trades.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2,7), ...candidate });
+          added++;
+        });
+
+        if(added===0 && skipped>0){
+          statusText.textContent = `No new trades — all ${skipped} already in your journal.`;
+          statusText.className = 'ok';
+        } else if(added===0){
+          statusText.textContent = 'Could not find trade rows in ' + file.name + '. Check the column headers.';
+          statusText.className = 'err';
+        } else {
+          saveTrades();
+          populateSymbolFilter();
+          render();
+          statusText.textContent = `Added ${added} new trade${added>1?'s':''}${skipped>0 ? `, skipped ${skipped} already logged` : ''}.`;
+          statusText.className = 'ok';
+        }
+      }catch(err){
+        console.error(err);
+        statusText.textContent = 'Could not parse that CSV.';
+        statusText.className = 'err';
+      }finally{
+        spinner.style.display='none';
+        setTimeout(()=>statusRow.classList.remove('show'), 4000);
+      }
+    },
+    error: (err)=>{
+      console.error(err);
+      statusText.textContent = 'Could not read that file.';
+      statusText.className = 'err';
+      spinner.style.display='none';
+    }
+  });
+}
+
+function loadTradingView(){
+  const container = document.getElementById('tv-widget');
+  const script = document.createElement('script');
+  script.type = 'text/javascript';
+  script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+  script.async = true;
+  script.innerHTML = JSON.stringify({
+    autosize: false,
+    width: "100%",
+    height: 380,
+    symbol: "BINANCE:BTCUSDT",
+    interval: "15",
+    timezone: "Etc/UTC",
+    theme: "dark",
+    style: "1",
+    locale: "en",
+    hide_top_toolbar: false,
+    hide_legend: false,
+    allow_symbol_change: false,
+    save_image: false,
+    calendar: false,
+    support_host: "https://www.tradingview.com"
+  });
+  container.appendChild(script);
+}
+
+tryAutoFillLastUser();
+loadTradingView();
+</script>
+</body>
+</html>
